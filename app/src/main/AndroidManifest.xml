@@ -70,5 +70,16 @@
             android:taskAffinity="net.uncorp.lurkr.viewer"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode"
             android:windowSoftInputMode="adjustResize" />
+
+        <!-- Hears which app the share sheet sent a link to (see ShareChosen) -->
+        <activity
+            android:name=".ShareRefine"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/RouterTheme" />
+
+        <receiver android:name=".ShareChosen" android:exported="false" />
     </application>
 </manifest>

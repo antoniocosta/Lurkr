@@ -3,6 +3,8 @@ package net.uncorp.lurkr
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.app.PendingIntent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.pm.verify.domain.DomainVerificationManager
 import android.content.pm.verify.domain.DomainVerificationUserState
@@ -59,10 +61,48 @@ object Apps {
 
     fun defaultBrowserLabel(ctx: Context): String? = defaultBrowser(ctx)?.let { label(ctx, it) }
 
+    /**
+     * Android's share sheet. [ShareRefine] and [ShareChosen] hear which app was picked, so a link that an app like
+     * Seal drops when the share starts it gets there too (see [resend]).
+     */
     fun share(ctx: Context, url: String) {
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
-        start(ctx, Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val chosen = PendingIntent.getBroadcast(
+            ctx, 0, Intent(ctx, ShareChosen::class.java).putExtra(Intent.EXTRA_TEXT, url),
+            PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0),
+        )
+        val chooser = Intent.createChooser(send(url), null, chosen.intentSender).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (Build.VERSION.SDK_INT >= 34) {
+            val refine = PendingIntent.getActivity(
+                ctx, 1, Intent(ctx, ShareRefine::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+            )
+            chooser.putExtra(Intent.EXTRA_CHOOSER_REFINEMENT_INTENT_SENDER, refine.intentSender)
+        }
+        start(ctx, chooser)
     }
+
+    /** Shares [url] straight to one app's share screen (a site's links set to go there). */
+    fun shareTo(ctx: Context, component: ComponentName, url: String) {
+        val send = send(url).setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { if (singleTask(ctx, component)) ctx.startActivities(arrayOf(send, Intent(send))) else ctx.startActivity(send) }
+    }
+
+    /**
+     * Some apps (Seal) read a shared link only when they're already running, and drop it when the share starts them.
+     * Their share screen is a single-task one, so a second send right behind the first reaches it as a running app
+     * (and an app that took the first one just gets the same link again). Sent at once: Android lets Lurkr start it
+     * only just after [ShareRefine] was on screen.
+     */
+    fun resend(ctx: Context, component: ComponentName, url: String) {
+        if (singleTask(ctx, component)) start(ctx, send(url).setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    private fun singleTask(ctx: Context, component: ComponentName): Boolean {
+        val mode = runCatching { ctx.packageManager.getActivityInfo(component, 0).launchMode }.getOrNull()
+        return mode != null && mode != ActivityInfo.LAUNCH_MULTIPLE && mode != ActivityInfo.LAUNCH_SINGLE_TOP
+    }
+
+    private fun send(url: String) = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
 
     /** A pick's package: the package itself, or the one in "share:<package>/<activity>". */
     fun pkgOf(value: String): String = value.removePrefix(SHARE).substringBefore('/')

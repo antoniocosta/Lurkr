@@ -112,10 +112,11 @@ class RouterActivity : ComponentActivity() {
     private fun open(uri: Uri, pkg: String) {
         if (pkg == packageName) return view(uri)
         val share = Apps.shareComponent(pkg)
-        val view = if (share != null) {
-            Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, uri.toString())
-                .setComponent(share).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        } else Intent(Intent.ACTION_VIEW, uri)
+        if (share != null) {
+            Apps.shareTo(this, share, uri.toString())
+            return finish()
+        }
+        val view = Intent(Intent.ACTION_VIEW, uri)
             .addCategory(Intent.CATEGORY_BROWSABLE)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .setPackage(pkg)
