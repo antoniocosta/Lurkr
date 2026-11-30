@@ -6,7 +6,7 @@
 #   scripts/dev.sh install      installDebug on the emulator (emulator-5554)
 #   scripts/dev.sh run          install + launch the app
 #   scripts/dev.sh test         JVM unit tests
-#   scripts/dev.sh phone        release build (R8) installed on the USB phone for user 0
+#   scripts/dev.sh phone        release build (R8) installed on the test phone (TEST_PHONE) for user 0
 #   scripts/dev.sh log          logcat for the app only
 #   scripts/dev.sh approve      approve all of Lurkr's links (what "Open by default → Add links" does)
 #   scripts/dev.sh links        show Lurkr's link approval state
@@ -14,7 +14,7 @@
 #   scripts/dev.sh view URL     send a link straight to Lurkr (its router)
 #   scripts/dev.sh devtools     forward the viewer's WebView DevTools to localhost:9222 (debug builds)
 #
-# DEVICE=phone runs any of these on the USB phone instead of the emulator (e.g. DEVICE=phone scripts/dev.sh run).
+# DEVICE=phone runs any of these on the test phone (TEST_PHONE in ~/.config/android-dev-toolkit/env) instead of the emulator (e.g. DEVICE=phone scripts/dev.sh run).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 TOOLKIT="${TOOLKIT:-$(cd .. && pwd)/android-dev-toolkit}"
@@ -24,8 +24,7 @@ TOOLKIT="${TOOLKIT:-$(cd .. && pwd)/android-dev-toolkit}"
 # Point Gradle at the toolkit SDK (local.properties is gitignored)
 grep -qs "^sdk.dir=$ANDROID_SDK_ROOT\$" local.properties || echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
 if [ "${DEVICE:-emulator}" = phone ]; then
-  ANDROID_SERIAL=$(adb devices | awk 'NR>1 && $2=="device" && $1!~/^emulator-/ {print $1; exit}')
-  [ -n "$ANDROID_SERIAL" ] || { echo "no USB phone found (adb devices)" >&2; exit 1; }
+  ANDROID_SERIAL=$(test_phone) || exit 1   # the configured TEST_PHONE (toolkit env.sh), never a protected device
   export ANDROID_SERIAL
   emu_adb() { adb "$@"; }
 else
@@ -39,8 +38,7 @@ case "${1:-build}" in
   run)     ./gradlew installDebug && emu_adb shell am start -n "$PKG/.MainActivity" ;;
   test)    ./gradlew testDebugUnitTest ;;
   phone)   ./gradlew assembleRelease
-           phone=$(adb devices | awk 'NR>1 && $2=="device" && $1!~/^emulator-/ {print $1; exit}')
-           [ -n "$phone" ] || { echo "no USB phone found (adb devices)" >&2; exit 1; }
+           phone=$(test_phone) || exit 1   # the configured TEST_PHONE (toolkit env.sh), never a protected device
            adb -s "$phone" install -r --user 0 app/build/outputs/apk/release/app-release.apk ;;
   log)     emu_adb logcat --pid="$(emu_adb shell pidof -s $PKG | tr -d '\r')" ;;
   approve) emu_adb shell pm set-app-links-user-selection --user 0 --package "$PKG" true all ;;
