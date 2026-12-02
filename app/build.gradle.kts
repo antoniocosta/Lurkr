@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -15,10 +17,27 @@ android {
         versionName = "0.1.0"
     }
 
+    // Lurkr's own release key, kept outside the repo in ~/.config/signing/lurkr (release.jks, signing.properties).
+    // Debug and release builds both use it, so either installs over the other and over the published releases.
+    // Without it (a clean clone on another computer), Gradle's debug key signs.
+    val signingDir = File(System.getProperty("user.home"), ".config/signing/lurkr")
+    val signingProps = File(signingDir, "signing.properties")
+    val lurkrKey = if (signingProps.isFile && File(signingDir, "release.jks").isFile) {
+        val props = Properties().apply { signingProps.inputStream().use { load(it) } }
+        signingConfigs.create("lurkr") {
+            storeFile = File(signingDir, "release.jks")
+            storePassword = props.getProperty("storePassword")
+            keyAlias = props.getProperty("keyAlias")
+            keyPassword = props.getProperty("keyPassword")
+        }
+    } else signingConfigs.getByName("debug")
+
     buildTypes {
+        debug {
+            signingConfig = lurkrKey
+        }
         release {
-            // Personal sideloading: signed with the local debug key, so it installs over debug builds
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = lurkrKey
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

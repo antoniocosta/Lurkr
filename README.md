@@ -193,4 +193,10 @@ scripts/gen-icon.py       # launcher icon, splash and art/lurkr-round.svg from a
 scripts/phones.py docs/phones.png a.png b.png c.png   # the README's phone picture from 3 screenshots
 ```
 
+**Signing:** Builds are signed with Lurkr's own key, kept outside the repo in `~/.config/signing/lurkr/` (`release.jks` and `signing.properties`). Without it, Gradle's debug key signs, and that build won't install over an official one. Lurkr's certificate (SHA-256):
+
+```
+10:9E:31:BD:C6:60:85:99:E2:62:79:E5:05:76:42:C6:25:A2:5A:04:CB:98:F6:00:A2:7B:59:A8:A5:EF:09:BF
+```
+
 The site logos come from [Simple Icons](https://simpleicons.org) (CC0).
