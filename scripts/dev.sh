@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Dev helper. Uses the SDK/JDK/emulator from android-dev-toolkit
-# (default ../android-dev-toolkit; override with TOOLKIT=/path).
+# (default ~/dev/android-dev-toolkit; override with TOOLKIT=/path).
 #
 #   scripts/dev.sh build        assembleDebug
 #   scripts/dev.sh install      installDebug on the emulator (emulator-5554)
@@ -17,7 +17,7 @@
 # DEVICE=phone runs any of these on the test phone (TEST_PHONE in ~/.config/android-dev-toolkit/env) instead of the emulator (e.g. DEVICE=phone scripts/dev.sh run).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-TOOLKIT="${TOOLKIT:-$(cd .. && pwd)/android-dev-toolkit}"
+TOOLKIT="${TOOLKIT:-$HOME/dev/android-dev-toolkit}"
 [ -f "$TOOLKIT/setup/env.sh" ] || { echo "android-dev-toolkit not found at $TOOLKIT (set TOOLKIT=)" >&2; exit 1; }
 . "$TOOLKIT/setup/env.sh"
 
@@ -32,12 +32,15 @@ else
 fi
 PKG=net.uncorp.lurkr
 
+# one Gradle build at a time on this machine (the toolkit's lock), when it is there
+gradle() { if [ -x "$TOOLKIT/tools/glock.sh" ]; then "$TOOLKIT/tools/glock.sh" gradle ./gradlew "$@"; else ./gradlew "$@"; fi; }
+
 case "${1:-build}" in
-  build)   ./gradlew assembleDebug ;;
-  install) ./gradlew installDebug ;;
-  run)     ./gradlew installDebug && emu_adb shell am start -n "$PKG/.MainActivity" ;;
-  test)    ./gradlew testDebugUnitTest ;;
-  phone)   ./gradlew assembleRelease
+  build)   gradle assembleDebug ;;
+  install) gradle installDebug ;;
+  run)     gradle installDebug && emu_adb shell am start -n "$PKG/.MainActivity" ;;
+  test)    gradle testDebugUnitTest ;;
+  phone)   gradle assembleRelease
            phone=$(test_phone) || exit 1   # the configured TEST_PHONE (toolkit env.sh), never a protected device
            adb -s "$phone" install -r --user 0 app/build/outputs/apk/release/app-release.apk ;;
   log)     emu_adb logcat --pid="$(emu_adb shell pidof -s $PKG | tr -d '\r')" ;;

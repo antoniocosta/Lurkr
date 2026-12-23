@@ -183,7 +183,7 @@ scripts/dev.sh devtools                  # Then: scripts/devtools.mjs 'document.
 
 ## Building
 
-Needs the Android SDK and JDK 17. [`scripts/dev.sh`](scripts/dev.sh) gets them from a sibling `android-dev-toolkit` folder (set `TOOLKIT=` to use your own).
+Needs the Android SDK and JDK 21. [`scripts/dev.sh`](scripts/dev.sh) gets them from `~/dev/android-dev-toolkit` (set `TOOLKIT=` to use your own).
 
 ```
 scripts/dev.sh build      # debug APK
